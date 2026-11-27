@@ -71,8 +71,23 @@ class MainActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(24)) }
         root.addView(ScrollView(this).apply { addView(list) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, px(8), 0, px(16))
+        }
+        updateNote = TextView(this).apply { textSize = 14f; setTextColor(Color.GRAY) }
+        footer.addView(updateNote, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        updateButton = Button(this).apply {
+            text = "Check for updates"
+            textSize = 15f
+            setOnClickListener { onUpdateTap() }
+        }
+        footer.addView(updateButton)
+        root.addView(footer)
         setContentView(root)
 
+        updateNote.text = "Version ${Updater.currentCode(this)}"
         show(cached(), "Looking for your Mac...")
     }
 
@@ -80,6 +95,38 @@ class MainActivity : Activity() {
         super.onResume()
         link.start()
         main.post(autoRefresh)
+        if (!checkedUpdates) { checkedUpdates = true; checkUpdates(quiet = true) }
+    }
+
+    // In-app updates: reads dist/update.json in the public claude-todos repo (no to-do data is ever sent there).
+    private lateinit var updateNote: TextView
+    private lateinit var updateButton: Button
+    private var pendingRelease: Updater.Release? = null
+    private var checkedUpdates = false
+
+    private fun checkUpdates(quiet: Boolean) {
+        if (!quiet) updateNote.text = "Checking..."
+        Updater.check(this) { r, err ->
+            pendingRelease = r
+            val v = "Version ${Updater.currentCode(this)}"
+            when {
+                r != null -> { updateNote.text = "New version available (${r.name})"; updateButton.text = "Install update" }
+                err != null -> updateNote.text = if (quiet) v else err
+                else -> { updateNote.text = if (quiet) v else "Up to date ($v)"; updateButton.text = "Check for updates" }
+            }
+        }
+    }
+
+    private fun onUpdateTap() {
+        val r = pendingRelease
+        if (r == null) { checkUpdates(quiet = false); return }
+        if (!Updater.ensureCanInstall(this)) return
+        updateButton.isEnabled = false
+        Updater.downloadAndInstall(this, r) { msg ->
+            updateNote.text = msg
+            if (msg.startsWith("Update failed")) updateButton.isEnabled = true
+            else if (msg.startsWith("Opening")) updateButton.postDelayed({ updateButton.isEnabled = true }, 3000)
+        }
     }
 
     override fun onPause() {
