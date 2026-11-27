@@ -8,6 +8,7 @@ Tap a thread to open it in Claude (Remote Control link). Tap Done to remove it.
 - PinShot serves it on Bonjour `_cltodo-mac._tcp` (`TodoServer` in PinShot `main.swift`).
 - Frames: `PSNP` + 8-byte big-endian length + JSON. Request `{"op":"list"}` or `{"op":"done","id":...}`,
   reply is the list.
-- Signed with the shared Pen Snap key (git-ignored copy in this folder). No Updater yet.
+- Signed with the shared Pen Snap key (git-ignored copy in this folder).
+- Updates: in-app "Install update" reads `dist/update.json` here. Ship = bump versionCode, build, copy APK to `dist/ClaudeTodos-v<code>.apk` (remove old), update `update.json`, push to main.
 
 Build: `JAVA_HOME=/opt/homebrew/opt/openjdk@17 gradle assembleRelease`
